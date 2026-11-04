@@ -12,7 +12,7 @@
 - to simulate continuous weight transmission through serial port (like AWH-30 Weighing Scale), launch the command `watch -n 1 ./2kg13.sh /dev/pts/5` in demo directory (/dev/pts/5 depends on virtual serial port created by socat command)
 - websockets /takepos and /balance are connected inside Webapp-Hardware-Bridge (hard coded in Server.java): every data received by /takepos is sent to /balance and vice versa. Useful to simulate various weighing scale protocols (for now only Dialog-06...).
 
-**Once everything works with this "debug" version (1.0.dev), it is possible to move back to version 1.0.2 as there is no need of demo files nor /console, /takepos, /balance and /posprinter websockets in real-world use.**
+**These demo pages and the /console, /takepos, /balance and /posprinter websockets are only meant for setting up and debugging a POS. They are not needed in real-world use: once everything works, the demo files can be left out of the installation.**
 
 ### Content:
 

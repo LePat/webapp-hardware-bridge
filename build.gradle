@@ -4,7 +4,7 @@ plugins {
 }
 
 group 'webapp-hardware-bridge'
-version '1.0.2'
+version '1.0.3'
 
 // Gradle 8.x : ces proprietes doivent etre dans le bloc java {}, pas a la racine
 // (l'acces racine passe par JavaPluginConvention, supprime en Gradle 9).
@@ -45,6 +45,15 @@ dependencies {
     testAnnotationProcessor 'org.projectlombok:lombok:1.18.34'
 
     testImplementation group: 'junit', name: 'junit', version: '4.13.2'
+}
+
+// Injecte la version du projet dans version.properties (lu par Constants.VERSION) :
+// build.gradle est la seule source de verite pour le numero de version.
+processResources {
+    inputs.property('version', project.version)
+    filesMatching('**/version.properties') {
+        expand(version: project.version)
+    }
 }
 
 application {
