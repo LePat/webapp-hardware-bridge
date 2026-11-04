@@ -28,7 +28,8 @@ public class ConfigService {
         try {
             loadFromFile(CONFIG_FILENAME);
         } catch (Exception e) {
-            log.warn("Failed loading config, creating new file");
+            log.warn("Failed loading config, creating new file with default mappings");
+            config = Config.withDefaultMappings();
             save();
         }
     }

@@ -19,6 +19,36 @@ public class Config {
     private Printer printer = new Printer();
     private Serial serial = new Serial();
 
+    /**
+     * Types communs avec TakePOSConnector (module Dolibarr) : ce sont les valeurs par défaut des deux
+     * côtés, pour qu'une installation neuve fonctionne sans renommer quoi que ce soit.
+     *   - imprimante système  : /printer, type INVOICE
+     *   - ports série         : /serial/WEIGH (balance), /serial/DISPLAY (afficheur client),
+     *                           /serial/TICKET (imprimante ticket série)
+     */
+    public static final String PRINTER_TYPE_INVOICE = "INVOICE";
+    public static final String SERIAL_TYPE_WEIGH = "WEIGH";
+    public static final String SERIAL_TYPE_DISPLAY = "DISPLAY";
+    public static final String SERIAL_TYPE_TICKET = "TICKET";
+
+    /**
+     * Configuration d'une installation neuve (pas encore de config.json) : mappings préremplis avec
+     * les types communs, sans périphérique choisi. Il ne reste qu'à sélectionner l'imprimante et les
+     * ports dans l'interface web ; d'ici là, INVOICE part sur l'imprimante par défaut et les canaux
+     * série existent (TakePOS les voit « déconnectés » au lieu d'une erreur 404).
+     */
+    public static Config withDefaultMappings() {
+        Config config = new Config();
+        config.getPrinter().getMappings().add(new PrinterMapping(PRINTER_TYPE_INVOICE, "", false, true, 0));
+        for (String type : new String[]{SERIAL_TYPE_WEIGH, SERIAL_TYPE_DISPLAY, SERIAL_TYPE_TICKET}) {
+            SerialMapping mapping = new SerialMapping();
+            mapping.setType(type);
+            mapping.setName("");
+            config.getSerial().getMappings().add(mapping);
+        }
+        return config;
+    }
+
     public String toJson() throws JsonProcessingException {
         return new ObjectMapper().writeValueAsString(this);
     }
@@ -80,7 +110,9 @@ public class Config {
     public static class Printer {
         private boolean enabled = true;
         private boolean autoAddUnknownType = false;
-        private boolean fallbackToDefault = false;
+        // true : sans mapping pour le type demandé (ou mapping sans imprimante choisie), le document
+        // part sur l'imprimante par défaut du système plutôt que d'échouer.
+        private boolean fallbackToDefault = true;
         private ArrayList<PrinterMapping> mappings = new ArrayList<>();
     }
 

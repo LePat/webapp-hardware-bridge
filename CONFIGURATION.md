@@ -75,6 +75,22 @@ Not recommended for normal usage, useful in some corporate networks where firewa
 
 - (Default) `false`
 
+## Default mappings (fresh install)
+
+When no `config.json` exists yet, WHB creates one with mappings for the types used by default by
+TakePOSConnector (Dolibarr module), so both sides agree without renaming anything. Only the device
+has to be selected in the Web UI:
+
+| Type | WebSocket | Device |
+|---|---|---|
+| `INVOICE` | `/printer` (JSON `{type, raw_content}`) | system printer; until one is selected, the default printer |
+| `WEIGH` | `/serial/WEIGH` | weighing scale |
+| `DISPLAY` | `/serial/DISPLAY` | customer display |
+| `TICKET` | `/serial/TICKET` (raw ESC/POS bytes) | serial receipt printer |
+
+A serial mapping without a port keeps its channel closed (WebSocket close code `4001`), so the WebApp
+shows the device as disconnected instead of getting a 404.
+
 ## Printers
 
 ### Enabled
@@ -90,8 +106,9 @@ Auto add type mapping to configuration when document received with unknown type
 ### Fallback to default printer if none matched
 
 Fallback to default printer if none of the printers matched in configuration
+(also used when a mapping exists but no printer has been selected for it yet)
 
-- (Default) `false`
+- (Default) `true`
 
 #### Type
 

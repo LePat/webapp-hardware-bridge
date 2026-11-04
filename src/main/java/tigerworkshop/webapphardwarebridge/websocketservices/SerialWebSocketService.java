@@ -40,6 +40,10 @@ public class SerialWebSocketService implements WebSocketServiceInterface {
 
         this.mapping = newMapping;
 
+        if (isPortUnset()) {
+            log.warn("Serial {}: no port selected yet, channel {} stays closed until one is chosen in the web UI", newMapping.getType(), getChannel());
+        }
+
         // Le port n'est pas résolu ici : getCommPort() lève une exception si le
         // périphérique est absent au démarrage, ce qui faisait définitivement échouer
         // le service (redémarrage du WHB obligatoire). La résolution + ouverture est
@@ -53,6 +57,12 @@ public class SerialWebSocketService implements WebSocketServiceInterface {
      */
     private void openSerialPort() {
         try {
+            // Mapping prérempli (installation neuve) dont le port n'a pas encore été choisi :
+            // rien à ouvrir, et pas de tentative/log toutes les secondes.
+            if (isPortUnset()) {
+                return;
+            }
+
             SerialPort port = SerialPort.getCommPort(mapping.getName());
 
             if (mapping.getBaudRate() != null) port.setBaudRate(mapping.getBaudRate());
@@ -156,6 +166,8 @@ public class SerialWebSocketService implements WebSocketServiceInterface {
                 SerialPort port = serialPort;
                 if (port != null && port.isOpen()) {
                     ThreadUtil.silentSleep(1000);
+                } else if (isPortUnset()) {
+                    ThreadUtil.silentSleep(1000);
                 } else {
                     log.info("Trying to connect to serial @ {}", mapping.getName());
                     openSerialPort();
@@ -222,6 +234,10 @@ public class SerialWebSocketService implements WebSocketServiceInterface {
     }
 
     /** True si le port série est résolu et ouvert (périphérique présent et utilisable). */
+    private boolean isPortUnset() {
+        return mapping.getName() == null || mapping.getName().isBlank();
+    }
+
     public boolean isPortOpen() {
         SerialPort port = serialPort;
         return port != null && port.isOpen();
