@@ -61,7 +61,19 @@ public class PrinterWebSocketService implements WebSocketServiceInterface {
 
     @Override
     public void messageToService(byte[] message) {
-        log.error("PrinterWebSocketService onDataReceived: binary data not supported");
+        String errorMessage = "Binary data not supported on " + getChannel()
+                + ": send JSON {\"type\": \"<TYPE>\", \"raw_content\": \"<base64>\"}, or send raw bytes to /serial/<TYPE>";
+        log.error("{} ({} bytes ignored)", errorMessage, message.length);
+
+        if (server == null) {
+            return;
+        }
+        try {
+            server.messageToService("/notification", objectMapper.writeValueAsString(new NotificationDTO("ERROR", "Print Error", errorMessage)));
+            server.messageToServer(getChannel(), objectMapper.writeValueAsString(new PrintResult(false, errorMessage, null, null)));
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
     }
 
     @Override

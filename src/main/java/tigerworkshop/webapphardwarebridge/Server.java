@@ -117,6 +117,14 @@ public class Server implements WebSocketServerInterface {
                     log.info("{} sent message to {}: {}", ctx.host(), printerWebSocketService.getChannel(), ctx.message());
                     messageToService(printerWebSocketService.getChannel(), ctx.message());
                 });
+
+                // Format non supporte sur ce canal (JSON attendu) : sans ce handler, un message binaire
+                // (ex. ticket ESC/POS brut) disparaissait sans aucune trace. Le service le refuse
+                // explicitement (log + reponse success=false).
+                ws.onBinaryMessage(ctx -> {
+                    log.info("{} sent binary message to {}: {} bytes", ctx.host(), printerWebSocketService.getChannel(), ctx.data().length);
+                    messageToService(printerWebSocketService.getChannel(), ctx.data());
+                });
             });
 
             registerService(printerWebSocketService);
