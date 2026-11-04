@@ -71,6 +71,11 @@ public class Config {
         private String address = "127.0.0.1";
         private String bind = "127.0.0.1";
         private int port = 12212;
+        // Origines (ex. "https://dolibarr.example.com") autorisees a utiliser le WHB depuis un
+        // navigateur : CORS et WebSockets. Vide = toute origine (comportement historique). Les
+        // modifications (PUT /config.json, restart) exigent toujours l'interface du WHB ou une
+        // origine listee ici. Voir AccessGuard.
+        private ArrayList<String> allowedOrigins = new ArrayList<>();
         private Authentication authentication = new Authentication();
         private TLS tls = new TLS();
 

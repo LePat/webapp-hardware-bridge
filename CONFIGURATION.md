@@ -20,6 +20,16 @@
 - (Default) `12212`
 - Range: `1024` - `65535`
 
+### Allowed origins
+
+Websites (origins, e.g. `https://dolibarr.example.com`) allowed to use the bridge from a browser.
+See [Security](ADVANCED.md#security).
+
+- (Default) Empty: any website can use the WebSockets and read the HTTP API (former behavior),
+  but only the bridge's own Web UI can change the settings or restart it
+- One origin per line: only these websites (and the Web UI) can open WebSockets, read the HTTP API
+  through CORS, and change the settings
+
 ### Enable authentication
 
 [See Authentication for more detail](ADVANCED.md#authentication)

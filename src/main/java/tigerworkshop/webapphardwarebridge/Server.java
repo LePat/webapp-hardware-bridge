@@ -6,6 +6,8 @@ import com.fazecast.jSerialComm.SerialPort;
 import io.javalin.Javalin;
 import io.javalin.community.ssl.SslPlugin;
 import io.javalin.http.ContentType;
+import io.javalin.http.ForbiddenResponse;
+import io.javalin.http.UnauthorizedResponse;
 import io.javalin.plugin.bundled.CorsPluginConfig;
 import io.javalin.util.JavalinBindException;
 import io.javalin.websocket.WsContext;
@@ -15,6 +17,7 @@ import tigerworkshop.webapphardwarebridge.interfaces.WebSocketServerInterface;
 import tigerworkshop.webapphardwarebridge.interfaces.WebSocketServiceInterface;
 import tigerworkshop.webapphardwarebridge.responses.PrintDocument;
 import tigerworkshop.webapphardwarebridge.services.ConfigService;
+import tigerworkshop.webapphardwarebridge.utils.AccessGuard;
 import tigerworkshop.webapphardwarebridge.utils.CertificateGenerator;
 import tigerworkshop.webapphardwarebridge.utils.EscPOSPrinter;
 import tigerworkshop.webapphardwarebridge.utils.ThreadUtil;
@@ -55,12 +58,22 @@ public class Server implements WebSocketServerInterface {
         Config config = configService.getConfig();
 
         Config.Server serverConfig = config.getServer();
+        AccessGuard accessGuard = new AccessGuard(serverConfig);
 
         // Create Javalin Server
         javalinServer = Javalin.create(cfg -> {
             cfg.showJavalinBanner = false;
             cfg.staticFiles.add(staticFiles -> staticFiles.directory = "web");
-            cfg.bundledPlugins.enableCors(cors -> cors.addRule(CorsPluginConfig.CorsRule::anyHost));
+            // CORS : toute origine tant que server.allowedOrigins est vide (comportement
+            // historique, utilise par TakePOSConnector pour sa verification), sinon seulement
+            // celles-ci. Les operations sensibles sont en plus filtrees par AccessGuard.
+            cfg.bundledPlugins.enableCors(cors -> cors.addRule(rule -> {
+                if (accessGuard.isAllowAnyOrigin()) {
+                    rule.anyHost();
+                } else {
+                    serverConfig.getAllowedOrigins().forEach(origin -> rule.allowHost(AccessGuard.normalizeOrigin(origin)));
+                }
+            }));
 
             if (serverConfig.getTls().isEnabled()) {
                 if (serverConfig.getTls().isSelfSigned()) {
@@ -81,14 +94,44 @@ public class Server implements WebSocketServerInterface {
             }
         });
 
+        // Controles d'acces HTTP (voir AccessGuard) : Host (anti DNS rebinding) pour toutes les
+        // requetes, origine propre ou listee pour celles qui modifient le WHB.
+        javalinServer.before(ctx -> {
+            if (!accessGuard.isAllowedHost(ctx.header("Host"))) {
+                log.warn("Rejected request {} {} with Host {}", ctx.method(), ctx.path(), ctx.header("Host"));
+                throw new ForbiddenResponse("Invalid Host header");
+            }
+        });
+        javalinServer.before("/config.json", ctx -> {
+            if (!"GET".equals(ctx.method().name()) && !"OPTIONS".equals(ctx.method().name()) && !accessGuard.isOriginAllowedToChange(ctx.header("Origin"))) {
+                log.warn("Rejected {} /config.json from origin {}", ctx.method(), ctx.header("Origin"));
+                throw new ForbiddenResponse("Origin not allowed to change the configuration");
+            }
+        });
+        javalinServer.before("/system/restart.json", ctx -> {
+            if (!"OPTIONS".equals(ctx.method().name()) && !accessGuard.isOriginAllowedToChange(ctx.header("Origin"))) {
+                log.warn("Rejected {} /system/restart.json from origin {}", ctx.method(), ctx.header("Origin"));
+                throw new ForbiddenResponse("Origin not allowed to restart the server");
+            }
+        });
+
         // Add WebSocket Auth
         javalinServer.wsBefore(ctx -> {
             ctx.onConnect(wsConnectContext -> {
                 wsConnectContext.session.getPolicy().setMaxBinaryMessageSize(-1);
                 wsConnectContext.session.getPolicy().setMaxTextMessageSize(-1);
                 wsConnectContext.enableAutomaticPings(5, TimeUnit.SECONDS);
+                // Filet si le filtre HTTP before() ne couvrait pas l'upgrade : Host et Origin.
+                String wsOrigin = wsConnectContext.header("Origin");
+                if (!accessGuard.isAllowedHost(wsConnectContext.header("Host")) || !accessGuard.isOriginAllowedToUse(wsOrigin)) {
+                    log.warn("Rejected WebSocket from origin {} (Host {})", wsOrigin, wsConnectContext.header("Host"));
+                    wsConnectContext.closeSession(1008, "Origin not allowed");
+                    return;
+                }
                 if (serverConfig.getAuthentication().isEnabled()) {
-                    if (Optional.ofNullable(wsConnectContext.queryParam("token")).orElse("").equals(serverConfig.getAuthentication().getToken())) {
+                    String wsToken = serverConfig.getAuthentication().getToken();
+                    // Token vide : refus (comme pour HTTP), "" == "" laissait passer tout client sans token.
+                    if (wsToken != null && !wsToken.isEmpty() && AccessGuard.constantTimeEquals(wsConnectContext.queryParam("token"), wsToken)) {
                         return;
                     }
                     wsConnectContext.closeSession(1003, "Invalid token");
@@ -296,28 +339,56 @@ public class Server implements WebSocketServerInterface {
         // Add HTTP Auth
         javalinServer.before(ctx -> {
             if (serverConfig.getAuthentication().isEnabled()) {
-                try {
-                    // Bearer Token
-                    if (Optional.ofNullable(ctx.header("Authorization")).orElse("").endsWith(serverConfig.getAuthentication().getToken())) {
-                        return;
-                    }
+                // Preflight CORS : le navigateur n'y joint jamais d'identifiants.
+                if ("OPTIONS".equals(ctx.method().name())) {
+                    return;
+                }
+                String token = serverConfig.getAuthentication().getToken();
+                if (token == null || token.isEmpty()) {
+                    // Authentification activee sans token : on refuse tout plutot que de tout
+                    // accepter ("".endsWith("") etait toujours vrai). Corriger config.json.
+                    log.error("Authentication enabled but no token set: every HTTP request is refused, set server.authentication.token in config.json");
+                } else {
+                    try {
+                        // Bearer Token (comparaison exacte : endsWith() acceptait "<n'importe quoi><token>")
+                        if (AccessGuard.constantTimeEquals(ctx.header("Authorization"), "Bearer " + token)) {
+                            return;
+                        }
 
-                    // Basic Auth
-                    if (ctx.basicAuthCredentials() != null && Objects.equals(ctx.basicAuthCredentials().getPassword(), serverConfig.getAuthentication().getToken())) {
-                        return;
+                        // Basic Auth
+                        if (ctx.basicAuthCredentials() != null && AccessGuard.constantTimeEquals(ctx.basicAuthCredentials().getPassword(), token)) {
+                            return;
+                        }
+                    } catch (Exception e) {
+                        // NOOP
                     }
-                } catch (Exception e) {
-                    // NOOP
                 }
 
                 ctx.header("WWW-Authenticate", "Basic realm=\"Token required\"");
-                ctx.res().sendError(401, "Token mismatch");
+                // throw (et non ctx.res().sendError()) : interrompt la chaine. Avec sendError, le
+                // 401 etait renvoye mais le handler s'executait quand meme (PUT /config.json
+                // enregistre sans authentification).
+                throw new UnauthorizedResponse("Token mismatch");
             }
         });
 
         // Add HTTP Service
         javalinServer.get("/config.json", ctx -> {
-            ctx.contentType(ContentType.APPLICATION_JSON).result(configService.getConfig().toJson());
+            Config current = configService.getConfig();
+            String origin = ctx.header("Origin");
+            if (!accessGuard.isOriginAllowedToUse(origin)) {
+                throw new ForbiddenResponse("Origin not allowed");
+            }
+            if (!accessGuard.isOriginAllowedToChange(origin)) {
+                // Lecture par une autre page (ex. verification de TakePOSConnector) : sans le
+                // token, sinon n'importe quel site le lirait et la protection des WebSockets
+                // ne servirait a rien.
+                Config redacted = objectMapper.readValue(current.toJson(), Config.class);
+                redacted.getServer().getAuthentication().setToken(null);
+                ctx.contentType(ContentType.APPLICATION_JSON).result(redacted.toJson());
+                return;
+            }
+            ctx.contentType(ContentType.APPLICATION_JSON).result(current.toJson());
         });
 
         javalinServer.put("/config.json", ctx -> {

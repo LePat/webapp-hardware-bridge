@@ -22,6 +22,20 @@ Enter `token` as `Password` when prompted and leave `Username` empty.
 
 Use header `Authorization: Bearer 1234567890`
 
+## Security
+
+The bridge drives hardware (printers, cash drawer, scale...) and any web page open in the browser of the
+computer can send it requests. Built-in protections:
+
+- **Host check**: requests for another host name than `localhost`, an IP address or `server.address` are
+  refused, so a malicious domain resolving to `127.0.0.1` (DNS rebinding) can't pose as the bridge itself.
+- **Settings and restart** (`PUT /config.json`, `POST /system/restart.json`): only from the Web UI of the
+  bridge, a non-browser client, or an origin listed in `server.allowedOrigins`.
+- **Token never shown to other websites**: `GET /config.json` from another origin hides it.
+- **Allowed origins** (`server.allowedOrigins`): when set, only these websites can open WebSockets and read
+  the HTTP API. Recommended once your WebApp's address is known, e.g. `https://dolibarr.example.com`.
+- **Authentication** (above): token required on every WebSocket and HTTP request.
+
 ## HTTPS/WSS Support
 
 Some browser does not allow webpage with secure context (i.e. HTTPS)
