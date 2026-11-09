@@ -116,7 +116,11 @@ Auto add type mapping to configuration when document received with unknown type
 ### Fallback to default printer if none matched
 
 Fallback to default printer if none of the printers matched in configuration
-(also used when a mapping exists but no printer has been selected for it yet)
+(also used when a mapping exists but no printer has been selected for it yet, or when the
+selected printer is not available).
+
+Only images and PDF fall back to the default printer: raw content (`raw_content`, e.g. ESC/POS
+for a receipt printer) is printer-specific, so it is rejected with a print error instead.
 
 - (Default) `true`
 

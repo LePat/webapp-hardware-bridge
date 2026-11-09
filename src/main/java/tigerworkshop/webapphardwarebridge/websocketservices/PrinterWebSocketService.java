@@ -101,6 +101,15 @@ public class PrinterWebSocketService implements WebSocketServiceInterface {
         try {
             printerSearchResult = searchPrinterForType(printDocument.getType());
 
+            // Raw content is printer-specific (ESC/POS for a receipt printer...): sent to
+            // the system default printer (often an office printer) it prints pages of
+            // garbage, or nothing, while the client believes the receipt was printed.
+            // Only images and PDF may fall back to the default printer.
+            if (isRaw(printDocument) && printerSearchResult.getIsDefault()) {
+                throw new PrinterException("No printer found for type " + printDocument.getType()
+                        + " (not mapped, or mapped printer not available): raw content is not sent to the default printer " + printerSearchResult.getName());
+            }
+
             server.messageToService("/notification", objectMapper.writeValueAsString(new NotificationDTO("INFO", "Printing " + printDocument.getType(), printDocument.getUrl())));
 
             if (isRaw(printDocument)) {
