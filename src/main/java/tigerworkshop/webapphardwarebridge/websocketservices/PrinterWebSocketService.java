@@ -175,6 +175,11 @@ public class PrinterWebSocketService implements WebSocketServiceInterface {
         log.debug("printRaw::{}", printDocument);
         long timeStart = System.currentTimeMillis();
 
+        // decodeBase64() silently skips invalid characters: an HTML page sent by mistake
+        // (e.g. a login page after a session expired) would be printed as garbage.
+        if (!Base64.isBase64(printDocument.getRawContent())) {
+            throw new PrintException("raw_content is not base64");
+        }
         byte[] bytes = Base64.decodeBase64(printDocument.getRawContent());
 
         DocPrintJob docPrintJob = printerSearchResult.getDocPrintJob();
