@@ -55,8 +55,15 @@ public class CertificateGenerator {
 
                 X509v3CertificateBuilder certificateBuilder = new X509v3CertificateBuilder(issuer, serialNumber, validFrom, validTo, subject, subPubKeyInfo);
 
+                // A browser checks the name it connects to: for a local WHB, cover both
+                // 127.0.0.1 and localhost, else wss://localhost:... fails with a trusted
+                // certificate made for 127.0.0.1 (and the other way round).
                 final GeneralNames subjectAltNames;
-                if (IPV4_PATTERN.matcher(address).matches()) {
+                if ("127.0.0.1".equals(address) || "localhost".equalsIgnoreCase(address)) {
+                    subjectAltNames = new GeneralNames(new GeneralName[]{
+                            new GeneralName(GeneralName.iPAddress, "127.0.0.1"),
+                            new GeneralName(GeneralName.dNSName, "localhost")});
+                } else if (IPV4_PATTERN.matcher(address).matches()) {
                     subjectAltNames = new GeneralNames(new GeneralName(GeneralName.iPAddress, address));
                 } else {
                     subjectAltNames = new GeneralNames(new GeneralName(GeneralName.dNSName, address));

@@ -63,6 +63,14 @@ and start listening on `wss://127.0.0.1:12212` with secured connection.
 
 On first setup, you must go to `https://127.0.0.1:12212` to accept that self-signed certificate.
 
+The generated certificate is valid for both `127.0.0.1` and `localhost`. A certificate generated
+by an older version only covers `127.0.0.1`: delete `tls/default-cert.pem` and `tls/default-key.pem`
+and relaunch to get a new one (then accept it again in the browser). The browser accepts the
+certificate per address and port: use the same address (`127.0.0.1` or `localhost`) in the
+WebSocket URLs of the web application as the one used to accept it.
+
+With TLS enabled, the server still only listens on `server.bind` (`127.0.0.1` by default).
+
 After change, point url to `wss://127.0.0.1:12212` instead of `ws://127.0.0.1:12212`
 
 ### Enable WebSocket Secure (WSS) with real, user-provided certificate

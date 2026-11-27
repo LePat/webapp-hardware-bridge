@@ -87,6 +87,10 @@ public class Server implements WebSocketServerInterface {
                 SslPlugin plugin = new SslPlugin(conf -> {
                     conf.insecure = false;
                     conf.securePort = serverConfig.getPort();
+                    // The plugin opens its own connector, which ignores the host given to
+                    // javalinServer.start(): without this, TLS mode listened on every
+                    // interface (0.0.0.0) instead of server.bind (127.0.0.1 by default).
+                    conf.host = serverConfig.getBind();
                     conf.pemFromPath(serverConfig.getTls().getCert(), serverConfig.getTls().getKey());
                     conf.sniHostCheck = !serverConfig.getTls().isSelfSigned();
                 });
