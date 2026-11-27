@@ -4,12 +4,28 @@
 
 ### Bind
 
+Address the server listens on.
+
 - (Default) `127.0.0.1` 
-- `127.0.0.1` for normal usage
-- `0.0.0.0` for open to internet access (Not recommended)
-- Other interface address accepted
+- `127.0.0.1` for normal usage: the browser runs on the same computer as the bridge
+- The address of a network interface (e.g. `192.168.1.10`) to share the bridge's devices with other
+  computers or tablets of the local network (shared receipt printer, kitchen printer...)
+- `0.0.0.0` listens on every interface (Not recommended)
+
+When the bridge is reachable from the network, any device of that network can print, open the cash
+drawer or read the scale unless protected:
+
+- enable [authentication](ADVANCED.md#authentication) and give the token to the WebApp;
+- set [Allowed origins](#allowed-origins) to the address of the WebApp;
+- set [Address](#address) to the same network address, so that the generated self-signed certificate
+  covers it, and [enable TLS](#enable-tls): a page served over HTTPS may connect to `ws://127.0.0.1`,
+  but browsers block `ws://` to another address (mixed content). Accept the certificate once in the
+  browser of each device (`https://<address>:12212`).
 
 ### Address
+
+Address used to reach the bridge: shown in the URLs it displays, accepted in the `Host` header, and
+written in the generated self-signed certificate.
 
 - (Default) `127.0.0.1` 
 - `127.0.0.1` unless you need to allow internal/internet access

@@ -9,6 +9,23 @@ Common use cases:
 - Web-based WMS - Serial weight scale real-time reading, delivery note/packing List silent print
 - Any WebApps need to read/write to serial ports
 
+## About this fork
+
+This is the maintained fork of [imTigger/webapp-hardware-bridge](https://github.com/imTigger/webapp-hardware-bridge),
+whose last release is 1.0.1. It is used by the [TakePOSConnector](https://github.com/LePat/takeposconnector)
+module of Dolibarr TakePOS, and stays compatible with any WebApp using the original bridge. Main changes
+(details in the [Changelogs](CHANGELOG.md)):
+
+- **Security**: authentication bypasses fixed, `Host` and `Origin` checks, allowed origins, token never
+  shown to other websites, TLS mode listening on `server.bind` only.
+- **Receipt printing**: raw (ESC/POS) content never sent to the system default printer nor printed when
+  it is not base64, explicit print errors.
+- **Serial ports**: hot-plug, closed channel (code `4001`) while a port is down.
+- **Linux**: AppImage, native tray icon.
+- **Point-of-sale test console** ([demo pages](doc/README.md)): virtual customer display, scale and
+  ESC/POS receipt printer.
+- A fresh configuration declares the types used by TakePOSConnector.
+
 ## Features
 
 - [x] Direct print from WebApps
@@ -31,7 +48,12 @@ Common use cases:
 - Support multiple ports, mapped by key
 - Support multiple connection share same serial port
 - Serial weigh scale (AWH-SA30 supported out-of-box in JS SDK)
-- Per port settings (Baud rate, data bits, stop bit, parity bit)
+- Per port settings (Baud rate, data bits, stop bit, parity bit, read charset, multi-bytes reads)
+
+### Security
+- Optional token authentication, allowed origins, `Host` and `Origin` checks: see
+  [Security](ADVANCED.md#security)
+- Optional HTTPS/WSS with a generated self-signed certificate
 
 ## Download
 
@@ -58,7 +80,8 @@ Both are built automatically from tagged releases - see the
 
 WebApp Hardware Bridge is a Java based application, which have more access to underlying hardwares.
 
-It exposes a WebSocket server on localhost to accept print jobs and serial connections from browsers.
+It exposes a WebSocket server on localhost (or on the address set in `server.bind`) to accept print jobs
+and serial connections from browsers.
 
 ### Print Jobs 
 
