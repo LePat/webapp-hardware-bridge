@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the Windows installer (whb.exe, signed via SignPath when configured)
-# and the Linux AppImage, then attaches both to a GitHub Release.
+# and the Linux AppImages (x86_64 and 32-bit i686), then attaches both to a GitHub Release.
 #
 # Runs on version tags (1.0.3...) or manually via "Run workflow". No "v" prefix -
 # matches this repo's existing tagging convention (1.0.1, 1.0.0, 0.15.0...).
@@ -14,6 +14,18 @@ on:
 jobs:
   build-linux:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # i686: 32-bit build for old tills. Adoptium and Azul publish no 32-bit Linux
+        # JRE 21, BellSoft Liberica does (i586 build, runs on any i686 CPU).
+        include:
+          - arch: x86_64
+            jre_dir: jre-linux
+            jre_url: "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse"
+          - arch: i686
+            jre_dir: jre-linux-i686
+            # Liberica API answers JSON: the tarball URL is resolved with jq below.
+            jre_api: "https://api.bell-sw.com/v1/liberica/releases?version-feature=21&os=linux&arch=x86&bitness=32&package-type=tar.gz&bundle-type=jre&version-modifier=latest"
     steps:
       - uses: actions/checkout@v4
 
@@ -22,11 +34,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Download bundled Linux JRE
+      - name: Download bundled Linux JRE (${{ matrix.arch }})
         run: |
-          curl -sL "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jre/hotspot/normal/eclipse" -o jre-linux.tar.gz
-          mkdir -p jre-linux
-          tar -xzf jre-linux.tar.gz -C jre-linux --strip-components=1
+          URL="${{ matrix.jre_url }}"
+          if [ -n "${{ matrix.jre_api }}" ]; then
+            URL="$(curl -fsL "${{ matrix.jre_api }}" | jq -r '.[0].downloadUrl')"
+          fi
+          curl -fsL "$URL" -o jre-linux.tar.gz
+          mkdir -p "${{ matrix.jre_dir }}"
+          tar -xzf jre-linux.tar.gz -C "${{ matrix.jre_dir }}" --strip-components=1
 
       - name: Download appimagetool
         run: |
@@ -41,12 +57,12 @@ jobs:
           git clone --depth 1 https://github.com/LePat/escpos-tools.git demo/escpos-tools
           composer install --no-interaction --working-dir=demo/escpos-tools
 
-      - name: Build AppImage
-        run: ./gradlew --no-daemon buildAppImage
+      - name: Build AppImage (${{ matrix.arch }})
+        run: ./gradlew --no-daemon -PappImageArch=${{ matrix.arch }} buildAppImage
 
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-appimage
+          name: linux-appimage-${{ matrix.arch }}
           path: '*.AppImage'
           if-no-files-found: error
 
@@ -141,7 +157,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: linux-appimage
+          pattern: linux-appimage-*
+          merge-multiple: true
           path: dist
 
       - uses: actions/download-artifact@v4

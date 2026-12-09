@@ -84,6 +84,20 @@ Windows install directory).
 - `./WebApp_Hardware_Bridge-*.AppImage --server` runs headless (no tray), for servers
   or minimal desktop environments.
 
+### 32-bit build (old tills)
+
+Same steps with a 32-bit JRE 21 in `./jre-linux-i686`. Adoptium and Azul publish no
+32-bit Linux JRE 21: use [BellSoft Liberica](https://bell-sw.com/pages/downloads/)
+(Linux, x86 32-bit, JRE, `.tar.gz`), extracted the same way. Then:
+
+```
+./gradlew -PappImageArch=i686 buildAppImage
+```
+
+This produces `WebApp_Hardware_Bridge-<version>-i686.AppImage`. It needs a 32-bit
+Linux with an i686 CPU. The x86_64 `appimagetool` builds it: it fetches the 32-bit
+AppImage runtime itself.
+
 ## How to run
 
 1. Start application

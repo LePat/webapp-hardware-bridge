@@ -110,8 +110,17 @@ tasks.register('buildInstaller', Exec) {
 // AppImage packaging for Linux, mirroring the Windows NSIS installer:
 // a self-contained AppDir with the jar+deps, a bundled Linux JRE, and a
 // launcher script, squashed into a single portable executable.
-def linuxRuntimeDir = layout.projectDirectory.dir('jre-linux')
-def appDir = layout.projectDirectory.dir('out/AppDir')
+// Target architecture: x86_64 (default) or i686 for old 32-bit tills, chosen with
+// -PappImageArch=i686. Each architecture has its own bundled JRE folder:
+// ./jre-linux (x86_64) and ./jre-linux-i686 (32-bit: BellSoft Liberica, as Adoptium
+// and Azul publish no 32-bit Linux JRE 21).
+def appImageArch = (findProperty('appImageArch') ?: 'x86_64').toString()
+if (!(appImageArch in ['x86_64', 'i686'])) {
+    throw new GradleException("appImageArch must be x86_64 or i686, not '${appImageArch}'")
+}
+def linuxRuntimeDirName = appImageArch == 'x86_64' ? 'jre-linux' : "jre-linux-${appImageArch}"
+def linuxRuntimeDir = layout.projectDirectory.dir(linuxRuntimeDirName)
+def appDir = layout.projectDirectory.dir("out/AppDir-${appImageArch}")
 def appImageToolFile = layout.projectDirectory.file('appimagetool.AppImage')
 
 tasks.register('stageAppImage', Sync) {
@@ -120,12 +129,15 @@ tasks.register('stageAppImage', Sync) {
     dependsOn stageInstaller
 
     doFirst {
-        if (!file('jre-linux').isDirectory()) {
-            throw new GradleException("./jre-linux is missing - copy a Linux x64 JRE 21 there first, see BUILD.md.")
+        if (!file(linuxRuntimeDirName).isDirectory()) {
+            throw new GradleException("./${linuxRuntimeDirName} is missing - copy a Linux ${appImageArch} JRE 21 there first, see BUILD.md.")
         }
         if (!file('demo/escpos-tools').isDirectory()) {
             throw new GradleException("demo/escpos-tools is missing - clone the escpos-tools repo there first, see BUILD.md.")
         }
+        // The JRE ships read-only files (legal/*): a second Sync over a previous
+        // AppDir fails with "Permission denied", so start from an empty AppDir.
+        appDir.asFile.with { if (it.exists()) { it.traverse { f -> f.setWritable(true) }; it.deleteDir() } }
     }
 
     from(installerStagingDir) { into 'usr/lib/webapp-hardware-bridge' }
@@ -140,7 +152,7 @@ tasks.register('stageAppImage', Sync) {
 
 tasks.register('buildAppImage', Exec) {
     group = 'distribution'
-    description = 'Builds WebApp_Hardware_Bridge-x86_64.AppImage (needs appimagetool on PATH or ./appimagetool.AppImage)'
+    description = 'Builds WebApp_Hardware_Bridge-<version>-<arch>.AppImage (needs appimagetool on PATH or ./appimagetool.AppImage; -PappImageArch=i686 for 32-bit)'
     dependsOn stageAppImage
 
     doFirst {
@@ -150,7 +162,8 @@ tasks.register('buildAppImage', Exec) {
     }
 
     workingDir(projectDir)
-    environment 'ARCH', 'x86_64'
+    // appimagetool reads ARCH to pick the matching AppImage runtime and to name the file.
+    environment 'ARCH', appImageArch
     environment 'VERSION', project.version
     commandLine('sh', '-c', 'command -v appimagetool >/dev/null 2>&1 && exec appimagetool "$0" || exec ./appimagetool.AppImage --appimage-extract-and-run "$0"', appDir.asFile.absolutePath)
 }

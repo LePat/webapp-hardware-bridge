@@ -36,6 +36,8 @@ the original [imTigger](https://github.com/imTigger/webapp-hardware-bridge) proj
 - A fresh `config.json` declares the types used by default by the TakePOSConnector Dolibarr module
   (`INVOICE`, `WEIGH`, `DISPLAY`, `TICKET`), see [Configurations](CONFIGURATION.md#default-mappings-fresh-install).
 - Version read from `build.gradle` instead of being hard-coded.
+- 32-bit Linux AppImage (`i686`) for old tills, next to the `x86_64` one, see [BUILD.md](BUILD.md).
+- Building the AppImage a second time no longer fails with "Permission denied" on the JRE files.
 
 ## 1.0.2
 

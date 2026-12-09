@@ -58,7 +58,10 @@ module of Dolibarr TakePOS, and stays compatible with any WebApp using the origi
 ## Download
 
 - **Windows**: `whb.exe` installer (bundled JRE, no separate Java install needed)
-- **Linux**: `WebApp_Hardware_Bridge-*.AppImage` (bundled JRE, portable, no install needed)
+- **Linux**: `WebApp_Hardware_Bridge-*-x86_64.AppImage`, or `-i686.AppImage` for 32-bit systems
+  (bundled JRE, portable, no install needed). Put it in its own folder: `config.json` and `log/`
+  are created next to it. The user needs access to the serial ports (`dialout` group on
+  Debian/Ubuntu). Without FUSE, start it with `--appimage-extract-and-run`.
 
 Both are built automatically from tagged releases - see the
 [Releases](../../releases) page. Building them yourself is documented in
